@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dash | The Operational Intelligence Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        gray: {
+                            850: '#171717',
+                            900: '#0a0a0a',
+                            950: '#030303', 
+                        },
+                        accent: {
+                            purple: '#a855f7',
+                            blue: '#3b82f6',
+                            cyan: '#06b6d4',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'draw': 'draw 2s ease-out forwards',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        },
+                        draw: {
+                            to: { strokeDashoffset: '0' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #030303;
+            color: #e5e5e5;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .bg-grid-hero {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+        }
+
+        /* Branch Line Animation */
+        .branch-path {
+            fill: none;
+            stroke-width: 3;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            transition: stroke-dashoffset 2s ease-out;
+        }
+        
+        .node {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            transform-origin: center;
+        }
+
+        /* Cluster Dot Animation */
+        .data-point {
+            position: absolute;
+            border-radius: 50%;
+            transition: all 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: scale(0);
+            opacity: 0;
+        }
+        .data-point.visible {
+            transform: scale(1);
+            opacity: 0.8;
+        }
+
+        .cluster-label {
+            position: absolute;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(0,0,0,0.8);
+            border: 1px solid rgba(255,255,255,0.1);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.5s ease 1s;
+        }
+        .cluster-label.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .text-glow-purple { text-shadow: 0 0 20px rgba(168, 85, 247, 0.5); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-purple-500 selection:text-white">
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 border-b border-white/5 bg-black/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Custom Logo: The "Tesseract" -->
+                <svg class="w-10 h-10" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="logo-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#a855f7" />
+                            <stop offset="100%" stop-color="#3b82f6" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M20 2L4 11V29L20 38L36 29V11L20 2Z" stroke="url(#logo-grad)" stroke-width="2" stroke-linejoin="round" fill="rgba(168, 85, 247, 0.1)"/>
+                    <path d="M20 2V20M20 38V20M4 11L20 20L36 11M4 29L20 20L36 29" stroke="url(#logo-grad)" stroke-width="2" stroke-linejoin="round"/>
+                    <rect x="17" y="17" width="6" height="6" fill="#fff" class="animate-pulse">
+                        <animate attributeName="opacity" values="0.5;1;0.5" dur="3s" repeatCount="indefinite"/>
+                    </rect>
+                </svg>
+                <span class="font-bold text-xl tracking-tight text-white">Dash</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- HERO SECTION (Git Branch Visual) -->
+    <header class="pt-36 pb-20 px-6 relative">
+        <div class="absolute inset-0 bg-grid-hero pointer-events-none"></div>
+        
+        <div class="max-w-4xl mx-auto text-center mb-16 relative z-10">
+            <h1 class="text-5xl md:text-7xl font-bold tracking-tight text-white mb-6 leading-[1.1]">
+                Business Intelligence <br>
+                that actually <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-blue-400 to-cyan-400 text-glow-purple">acts.</span>
+            </h1>
+            <p class="text-lg text-gray-400 max-w-2xl mx-auto leading-relaxed">
+                Traditional BI tools stop at the chart. 
+                Dash goes further. We use <strong>Deep Context</strong> to analyze your data and <strong>Shadow Branches</strong> to safely write changes back to your systems.
+            </p>
+        </div>
+
+        <!-- HERO DEMO STAGE -->
+        <div class="max-w-6xl mx-auto rounded-xl border border-white/10 shadow-2xl overflow-hidden backdrop-blur-sm bg-black/40 relative">
+            <div class="h-10 bg-black border-b border-white/10 flex items-center px-4 justify-between">
+                <div class="flex gap-2">
+                    <div class="w-2.5 h-2.5 rounded-full bg-red-500/20 border border-red-500/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-yellow-500/20 border border-yellow-500/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-green-500/20 border border-green-500/50"></div>
+                </div>
+                <div class="text-xs font-mono text-gray-500">dash-engine --live</div>
+                <div class="w-10"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[500px]">
+                <!-- Input Column -->
+                <div class="lg:col-span-4 border-r border-white/10 bg-gray-900/30 p-6 flex flex-col relative">
+                    <div class="mb-8">
+                        <label class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">Natural Language Intent</label>
+                        <textarea id="hero-prompt" rows="3" class="w-full bg-black/50 border border-white/10 rounded-lg p-3 text-sm text-gray-300 font-mono resize-none focus:outline-none" readonly></textarea>
+                        <div class="absolute bottom-2 right-2 w-2 h-4 bg-purple-500 animate-pulse"></div>
+                    </div>
+                    <div class="flex-1">
+                        <label class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3 block">Branch Operations</label>
+                        <div class="space-y-3" id="hero-process-list"></div>
+                    </div>
+                </div>
+
+                <!-- Visual Column (Git Graph) -->
+                <div class="lg:col-span-8 bg-black relative overflow-hidden flex items-center justify-center">
+                    <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
+                    
+                    <svg id="git-graph" width="100%" height="100%" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet" class="relative z-10">
+                        <defs>
+                            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feGaussianBlur stdDeviation="3" result="blur" />
+                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                            </filter>
+                        </defs>
+
+                        <!-- Mainline -->
+                        <line x1="0" y1="200" x2="800" y2="200" stroke="#334155" stroke-width="2" />
+                        <circle cx="50" cy="200" r="4" fill="#64748b" />
+
+                        <!-- BRANCH 1: BLUE (Safety Snapshot / Pre-check) -->
+                        <!-- This shows the "Branching Technology" creating a safety environment -->
+                        <path id="path-1" d="M100 200 C150 200 150 100 200 100 L500 100 C550 100 550 200 600 200" stroke="#3b82f6" stroke-width="2" fill="none" class="branch-path" filter="url(#glow)" />
+                        <g id="nodes-1" opacity="0">
+                            <circle cx="200" cy="100" r="6" fill="#000" stroke="#3b82f6" stroke-width="2" />
+                            <text x="180" y="80" fill="#3b82f6" font-family="monospace" font-size="10">SNAPSHOT/PRE-OP</text>
+                            <circle cx="500" cy="100" r="6" fill="#000" stroke="#3b82f6" stroke-width="2" />
+                        </g>
+
+                        <!-- BRANCH 2: PURPLE (The Data Cleaning Action) -->
+                        <path id="path-2" d="M250 200 C300 200 300 300 350 300 L650 300 C700 300 700 200 750 200" stroke="#a855f7" stroke-width="3" fill="none" class="branch-path" filter="url(#glow)" />
+                        <g id="nodes-2" opacity="0">
+                            <circle cx="350" cy="300" r="8" fill="#000" stroke="#a855f7" stroke-width="2" />
+                            <text x="330" y="330" fill="#a855f7" font-family="monospace" font-size="10">FIX/PHONE-FMT</text>
+                            <circle cx="500" cy="300" r="8" fill="#000" stroke="#22c55e" stroke-width="2" />
+                            <text x="480" y="330" fill="#22c55e" font-family="monospace" font-size="10">VERIFY_DATA</text>
+                            <circle cx="650" cy="300" r="8" fill="#a855f7" stroke="none" />
+                        </g>
+
+                        <!-- BRANCH 3: CYAN (Background Maintenance) -->
+                        <path id="path-3" d="M50 200 C80 200 80 250 110 250 L200 250" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="4,4" fill="none" class="branch-path" opacity="0.5" />
+                    </svg>
+
+                    <!-- Overlay Notification -->
+                    <div id="hero-toast" class="absolute top-6 right-6 bg-gray-900 border border-purple-500/30 text-purple-200 px-4 py-3 rounded-lg shadow-xl translate-x-full transition-transform duration-500 flex items-center gap-3">
+                        <div class="w-2 h-2 bg-purple-500 rounded-full animate-ping"></div>
+                        <div class="text-xs font-mono">
+                            <div class="font-bold">Merging: fix/phone-fmt</div>
+                            <div class="text-gray-500">Commit ID: 8f2a9c</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- SECTION: GENERATIVE UI ("No Static Dashboard") -->
+    <section id="generative" class="py-24 bg-gray-950 border-t border-white/5">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+                
+                <!-- Text Content -->
+                <div>
+                    <h2 class="text-3xl font-bold text-white mb-6">The best dashboard is <span class="text-blue-400">no dashboard.</span></h2>
+                    <p class="text-gray-400 text-lg mb-6 leading-relaxed">
+                        Static dashboards are dead. They are cluttered, outdated, and passive.
+                        Dash uses <strong>Generative UI</strong> to build the exact interface you need <em>right now</em>.
+                    </p>
+                    <ul class="space-y-8">
+                        <li>
+                            <div class="border-l-2 border-blue-500 pl-4">
+                                <strong class="text-white block text-sm mb-1">Just-in-Time Interfaces</strong>
+                                <span class="text-sm text-gray-500 leading-relaxed">Ask "Cluster users by retention," and we generate an interactive analysis widget instantly. No SQL required.</span>
+                            </div>
+                        </li>
+                        <li>
+                            <div class="border-l-2 border-purple-500 pl-4">
+                                <strong class="text-white block text-sm mb-1">Powered by RAG</strong>
+                                <span class="text-sm text-gray-500 leading-relaxed">Our engine scans your PDFs, SQL schemas, and logs to understand <em>how</em> to visualize the answer.</span>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+                
+                <!-- CLUSTER VISUALIZATION -->
+                <div class="relative h-[400px] bg-gray-900 rounded-xl border border-white/10 overflow-hidden flex flex-col">
+                    
+                    <!-- 1. The Prompt Bar -->
+                    <div class="p-4 border-b border-white/5 bg-gray-950">
+                        <div class="relative flex items-center">
+                            <div class="w-4 h-4 text-blue-500 absolute left-3">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            </div>
+                            <input type="text" id="cluster-prompt" class="w-full bg-gray-900 border border-white/10 rounded-lg py-2 pl-10 pr-4 text-xs font-mono text-gray-400 focus:outline-none focus:border-blue-500/50 transition-colors" readonly>
+                        </div>
+                    </div>
+
+                    <!-- 2. The Canvas -->
+                    <div class="flex-1 relative bg-black overflow-hidden" id="cluster-container">
+                        <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px]"></div>
+                        
+                        <!-- Axis Labels -->
+                        <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] text-gray-600 font-mono">RETENTION_RATE -></div>
+                        <div class="absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[10px] text-gray-600 font-mono">API_USAGE -></div>
+
+                        <!-- Cluster Labels (Initially hidden) -->
+                        <div id="label-high" class="cluster-label top-[20%] right-[20%] text-purple-400 border-purple-500/30">
+                            HIGH_VALUE
+                            <div class="text-[9px] text-gray-400">n=420</div>
+                        </div>
+                        <div id="label-risk" class="cluster-label bottom-[25%] left-[25%] text-red-400 border-red-500/30">
+                            CHURN_RISK
+                            <div class="text-[9px] text-gray-400">n=115</div>
+                        </div>
+                        <div id="label-new" class="cluster-label top-[30%] left-[20%] text-blue-400 border-blue-500/30">
+                            NEW_ADOPTERS
+                            <div class="text-[9px] text-gray-400">n=890</div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION: SHADOW ENGINE (Write Back) -->
+    <section id="shadow-engine" class="py-24 bg-black border-t border-white/5">
+        <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            
+            <!-- Graphic -->
+            <div class="relative h-[400px] border border-white/10 rounded-xl bg-gray-900 overflow-hidden flex items-center justify-center">
+                <div class="absolute inset-0 bg-grid-hero opacity-30"></div>
+                <!-- Abstract Representation of Safety -->
+                <div class="relative z-10 w-64 h-64 border-2 border-dashed border-gray-700 rounded-full flex items-center justify-center animate-pulse-slow">
+                    <div class="w-48 h-48 border border-purple-500 rounded-full flex items-center justify-center bg-purple-900/10 backdrop-blur-sm">
+                        <div class="text-center">
+                            <div class="text-2xl font-bold text-white">Sandbox</div>
+                            <div class="text-xs text-purple-400 font-mono">Write Isolated</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="absolute bottom-6 left-6 flex gap-2">
+                    <span class="px-2 py-1 bg-green-900/30 text-green-400 text-xs font-mono rounded border border-green-500/20">✔ ACID Compliant</span>
+                    <span class="px-2 py-1 bg-blue-900/30 text-blue-400 text-xs font-mono rounded border border-blue-500/20">✔ Reversible</span>
+                </div>
+            </div>
+
+            <!-- Copy -->
+            <div>
+                <div class="inline-block text-purple-400 font-mono text-xs mb-4">THE WRITE-BACK DIFFERENCE</div>
+                <h2 class="text-3xl font-bold text-white mb-6">Safe enough for Production.<br>Smart enough for Business.</h2>
+                <p class="text-gray-400 text-lg mb-6">
+                    Other tools provide insights. Dash provides <strong>resolution</strong>.
+                    Our proprietary <strong>Shadow Engine</strong> creates a temporary fork of your data state for every write command.
+                </p>
+                <ul class="space-y-4">
+                    <li class="flex items-start gap-4">
+                        <div class="mt-1 w-6 h-6 rounded bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-xs font-bold font-mono">1</div>
+                        <div>
+                            <strong class="text-white block text-sm">Simulate</strong>
+                            <p class="text-gray-400 text-sm">The LLM creates an SQL update or API call in a sandboxed transaction.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-4">
+                        <div class="mt-1 w-6 h-6 rounded bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-xs font-bold font-mono">2</div>
+                        <div>
+                            <strong class="text-white block text-sm">Verify</strong>
+                            <p class="text-gray-400 text-sm">Our engine runs impact analysis. "Will this break downstream reporting?"</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-4">
+                        <div class="mt-1 w-6 h-6 rounded bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-xs font-bold font-mono">3</div>
+                        <div>
+                            <strong class="text-white block text-sm">Commit</strong>
+                            <p class="text-gray-400 text-sm">Only after verification does the change merge to the production mainline.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- SECTION: DEEP CONTEXT (RAG) -->
+    <section id="deep-search" class="py-24 bg-gray-950 border-t border-white/5">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="mb-16 md:w-2/3">
+                <h2 class="text-3xl font-bold text-white mb-4">Deep Search. <span class="text-blue-400">Deeper Context.</span></h2>
+                <p class="text-gray-400 text-lg">
+                    Dash connects your SQL data with your <strong>multimodal assets</strong> (PDF contracts, architecture diagrams, logs) to give you the full story.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Feature 1 -->
+                <div class="p-6 rounded-xl bg-gray-900/50 border border-white/10 hover:border-blue-500/30 transition-colors group">
+                    <div class="w-10 h-10 bg-blue-500/10 rounded-lg flex items-center justify-center text-blue-400 mb-4 group-hover:scale-110 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                    <h3 class="text-white font-semibold mb-2">Semantic Querying</h3>
+                    <p class="text-sm text-gray-500">Don't write SQL joins. Ask "Show me customers affected by the outage in Region A" and let our engine traverse the graph.</p>
+                </div>
+                
+                <!-- Feature 2 -->
+                <div class="p-6 rounded-xl bg-gray-900/50 border border-white/10 hover:border-purple-500/30 transition-colors group">
+                    <div class="w-10 h-10 bg-purple-500/10 rounded-lg flex items-center justify-center text-purple-400 mb-4 group-hover:scale-110 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    </div>
+                    <h3 class="text-white font-semibold mb-2">Multimodal Indexing</h3>
+                    <p class="text-sm text-gray-500">We index your images and docs alongside your database. Search across file types effortlessly.</p>
+                </div>
+
+                <!-- Feature 3 -->
+                <div class="p-6 rounded-xl bg-gray-900/50 border border-white/10 hover:border-cyan-500/30 transition-colors group">
+                    <div class="w-10 h-10 bg-cyan-500/10 rounded-lg flex items-center justify-center text-cyan-400 mb-4 group-hover:scale-110 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    </div>
+                    <h3 class="text-white font-semibold mb-2">Instant Answers</h3>
+                    <p class="text-sm text-gray-500">Stop waiting for the data team to build a dashboard. Get answers in seconds, directly from the source.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-12 border-t border-white/5 bg-black text-center">
+        <div class="flex items-center justify-center gap-2 mb-4">
+            <span class="font-bold text-white">Dash</span>
+        </div>
+        <p class="text-gray-600 text-sm">© 2026 Dash Inc. The Operational Intelligence Platform.</p>
+    </footer>
+
+    <!-- LOGIC -->
+    <script>
+        // --- 1. HERO ANIMATION (GIT GRAPH) ---
+        const heroPrompt = document.getElementById('hero-prompt');
+        const heroProcess = document.getElementById('hero-process-list');
+        const path1 = document.getElementById('path-1');
+        const path2 = document.getElementById('path-2');
+        const path3 = document.getElementById('path-3');
+        const nodes1 = document.getElementById('nodes-1');
+        const nodes2 = document.getElementById('nodes-2');
+        const heroToast = document.getElementById('hero-toast');
+
+        const heroText = "Standardize all customer phone numbers to E.164 format in the Sales CRM...";
+
+        function typeWriter(text, element, speed = 30) {
+            let i = 0;
+            element.value = '';
+            return new Promise(resolve => {
+                function type() {
+                    if (i < text.length) {
+                        element.value += text.charAt(i);
+                        i++;
+                        setTimeout(type, speed);
+                    } else {
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+
+        function addProcess(name, type, colorClass) {
+            const div = document.createElement('div');
+            div.className = "flex items-center justify-between p-3 rounded bg-white/5 border border-white/5 animate-pulse-slow";
+            div.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-2 h-2 rounded-full ${colorClass}"></div>
+                    <div>
+                        <div class="text-xs font-bold text-gray-300">${name}</div>
+                        <div class="text-[10px] text-gray-500 font-mono">${type}</div>
+                    </div>
+                </div>
+                <div class="text-[10px] text-gray-500">RUNNING</div>
+            `;
+            heroProcess.appendChild(div);
+        }
+
+        async function runHeroSequence() {
+            // Reset
+            heroPrompt.value = "";
+            heroProcess.innerHTML = "";
+            path1.style.transition = 'none'; path1.style.strokeDashoffset = '1000';
+            path2.style.transition = 'none'; path2.style.strokeDashoffset = '1000';
+            path3.style.transition = 'none'; path3.style.strokeDashoffset = '1000';
+            nodes1.style.opacity = '0';
+            nodes2.style.opacity = '0';
+            heroToast.classList.add('translate-x-full');
+
+            // 1. Background Threads
+            setTimeout(() => {
+                path3.style.transition = 'stroke-dashoffset 4s linear';
+                path3.style.strokeDashoffset = '0';
+            }, 500);
+
+            // 2. Type Prompt
+            await typeWriter(heroText, heroPrompt);
+
+            // 3. Analysis Branch (Blue) - SAFETY SNAPSHOT
+            addProcess('Creating Sandbox Env', 'SNAPSHOT_V4.2', 'bg-blue-500');
+            path1.style.transition = 'stroke-dashoffset 2s ease-out';
+            path1.style.strokeDashoffset = '0';
+            setTimeout(() => nodes1.style.opacity = '1', 1500);
+
+            // 4. Write Branch (Purple) - DATA CLEANING
+            setTimeout(() => {
+                addProcess('Running Data Standardization', 'FIX/PHONE-FMT', 'bg-purple-500');
+                path2.style.transition = 'stroke-dashoffset 3s ease-out';
+                path2.style.strokeDashoffset = '0';
+            }, 2000);
+
+            // 5. Verify & Merge
+            setTimeout(() => {
+                nodes2.style.opacity = '1';
+            }, 3500);
+
+            setTimeout(() => {
+                heroToast.classList.remove('translate-x-full');
+            }, 5000);
+
+            // Loop
+            setTimeout(runHeroSequence, 8000);
+        }
+
+        // --- 2. CLUSTER ANIMATION (GENERATIVE UI) ---
+        const clusterPrompt = document.getElementById('cluster-prompt');
+        const clusterContainer = document.getElementById('cluster-container');
+        const labelHigh = document.getElementById('label-high');
+        const labelRisk = document.getElementById('label-risk');
+        const labelNew = document.getElementById('label-new');
+        
+        const clusterText = "Segment users by API usage frequency vs. retention rate...";
+        let points = [];
+
+        function createPoints() {
+            // Clear old
+            points.forEach(p => p.remove());
+            points = [];
+            labelHigh.classList.remove('show');
+            labelRisk.classList.remove('show');
+            labelNew.classList.remove('show');
+
+            // Create 30 random dots
+            for(let i=0; i<30; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'data-point w-1.5 h-1.5 bg-gray-500';
+                // Random position start
+                dot.style.top = Math.random() * 80 + 10 + '%';
+                dot.style.left = Math.random() * 80 + 10 + '%';
+                clusterContainer.appendChild(dot);
+                points.push(dot);
+                
+                // Animate in
+                setTimeout(() => dot.classList.add('visible'), i * 20);
+            }
+        }
+
+        async function runClusterSequence() {
+            // Reset
+            clusterPrompt.value = "";
+            createPoints();
+
+            // 1. Type
+            await typeWriter(clusterText, clusterPrompt);
+
+            // 2. Cluster Movement (Magnet Effect)
+            setTimeout(() => {
+                points.forEach((dot, index) => {
+                    // Assign to 3 groups
+                    if (index < 10) {
+                        // High Value (Top Right - Purple)
+                        dot.style.top = (20 + Math.random() * 15) + '%';
+                        dot.style.left = (70 + Math.random() * 15) + '%';
+                        dot.style.backgroundColor = '#a855f7';
+                        dot.style.boxShadow = '0 0 10px #a855f7';
+                    } else if (index < 20) {
+                        // At Risk (Bottom Left - Red)
+                        dot.style.top = (65 + Math.random() * 15) + '%';
+                        dot.style.left = (25 + Math.random() * 15) + '%';
+                        dot.style.backgroundColor = '#ef4444';
+                        dot.style.boxShadow = '0 0 10px #ef4444';
+                    } else {
+                        // New (Top Left/Mid - Blue)
+                        dot.style.top = (35 + Math.random() * 15) + '%';
+                        dot.style.left = (25 + Math.random() * 15) + '%';
+                        dot.style.backgroundColor = '#3b82f6';
+                        dot.style.boxShadow = '0 0 10px #3b82f6';
+                    }
+                });
+            }, 500);
+
+            // 3. Show Labels
+            setTimeout(() => {
+                labelHigh.classList.add('show');
+                labelRisk.classList.add('show');
+                labelNew.classList.add('show');
+            }, 1500);
+
+            // Loop
+            setTimeout(runClusterSequence, 6000);
+        }
+
+        // Init
+        setTimeout(runHeroSequence, 1000);
+        setTimeout(runClusterSequence, 2000);
+
+    </script>
+</body>
+</html>
