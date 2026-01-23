@@ -73,11 +73,11 @@
             stroke-linejoin: round;
             stroke-dasharray: 1000;
             stroke-dashoffset: 1000;
-            transition: stroke-dashoffset 2s ease-out;
+            transition-timing-function: linear; 
         }
         
         .node {
-            transition: opacity 0.3s ease, transform 0.3s ease;
+            transition: opacity 0.2s ease-out, transform 0.2s ease-out; /* Faster node pop */
             transform-origin: center;
         }
 
@@ -149,11 +149,11 @@
         
         <div class="max-w-4xl mx-auto text-center mb-16 relative z-10">
             <h1 class="text-5xl md:text-7xl font-bold tracking-tight text-white mb-6 leading-[1.1]">
-                Business Intelligence <br>
-                that actually <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-blue-400 to-cyan-400 text-glow-purple">acts.</span>
+                Dashboards that <br>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-400 text-glow-purple">build themselves.</span>
             </h1>
             <p class="text-lg text-gray-400 max-w-2xl mx-auto leading-relaxed">
-                Traditional BI stops at the chart. Dash uses <strong>Generative UI</strong> to build the exact interface you need, and <strong>Shadow Branches</strong> to safely execute changes directly from the dashboard.
+                Traditional BI stops at the chart. Dash uses <strong>Generative UI</strong> to build the exact interface you need, allowing you to safely execute updates to your dataset without breaking production.
             </p>
         </div>
 
@@ -269,25 +269,25 @@
                                 <!-- BRANCH 1: BLUE (Snapshot) - Curves Down -->
                                 <path id="path-1" d="M80 150 C120 150, 120 80, 160 80 L300 80 C340 80, 340 150, 380 150" 
                                       stroke="#3b82f6" stroke-width="2" fill="none" class="branch-path" filter="url(#glow)" />
-                                <g id="nodes-1" opacity="0">
-                                    <circle cx="160" cy="80" r="5" fill="#000" stroke="#3b82f6" stroke-width="2" />
-                                    <text x="140" y="65" fill="#3b82f6" font-family="monospace" font-size="8">SNAPSHOT</text>
-                                </g>
+                                
+                                <circle id="node-1a" cx="160" cy="80" r="5" fill="#000" stroke="#3b82f6" stroke-width="2" opacity="0" />
+                                <text id="label-1a" x="135" y="65" fill="#3b82f6" font-family="monospace" font-size="8" opacity="0">FORK STATE</text>
+                                
+                                <circle id="node-1b" cx="340" cy="80" r="5" fill="#000" stroke="#3b82f6" stroke-width="2" opacity="0" />
 
                                 <!-- BRANCH 2: PURPLE (Write) - Curves Up -->
                                 <path id="path-2" d="M120 150 C160 150, 160 220, 200 220 L340 220 C380 220, 380 150, 420 150" 
                                       stroke="#a855f7" stroke-width="3" fill="none" class="branch-path" filter="url(#glow)" />
-                                <g id="nodes-2" opacity="0">
-                                    <circle cx="200" cy="220" r="6" fill="#000" stroke="#a855f7" stroke-width="2" />
-                                    <text x="180" y="245" fill="#a855f7" font-family="monospace" font-size="8">FIX</text>
+                                
+                                <circle id="node-2a" cx="200" cy="220" r="6" fill="#000" stroke="#a855f7" stroke-width="2" opacity="0" />
+                                <text id="label-2a" x="180" y="245" fill="#a855f7" font-family="monospace" font-size="8" opacity="0">SIMULATE</text>
                                     
-                                    <circle cx="340" cy="220" r="6" fill="#000" stroke="#22c55e" stroke-width="2" />
-                                    <text x="320" y="245" fill="#22c55e" font-family="monospace" font-size="8">VERIFY</text>
-                                </g>
+                                <circle id="node-2b" cx="340" cy="220" r="6" fill="#000" stroke="#22c55e" stroke-width="2" opacity="0" />
+                                <text id="label-2b" x="320" y="245" fill="#22c55e" font-family="monospace" font-size="8" opacity="0">TEST PASS</text>
                             </svg>
 
-                            <!-- Toast Overlay -->
-                            <div id="hero-toast" class="absolute top-4 right-4 bg-gray-900 border border-purple-500/30 text-purple-200 px-3 py-2 rounded shadow-xl translate-x-full transition-transform duration-500 flex items-center gap-2">
+                            <!-- Toast Overlay - Fixed Opacity -->
+                            <div id="hero-toast" class="absolute top-4 right-4 bg-gray-900 border border-purple-500/30 text-purple-200 px-3 py-2 rounded shadow-xl translate-x-full opacity-0 transition-all duration-500 flex items-center gap-2">
                                 <div class="w-1.5 h-1.5 bg-purple-500 rounded-full animate-ping"></div>
                                 <div class="text-[10px] font-mono">Merging: fix/phone-fmt</div>
                             </div>
@@ -510,6 +510,14 @@
         const nodes2 = document.getElementById('nodes-2');
         const heroToast = document.getElementById('hero-toast');
 
+        // Individual Nodes
+        const node1a = document.getElementById('node-1a');
+        const label1a = document.getElementById('label-1a');
+        const node2a = document.getElementById('node-2a');
+        const label2a = document.getElementById('label-2a');
+        const node2b = document.getElementById('node-2b');
+        const label2b = document.getElementById('label-2b');
+
         function addProcess(name, type, colorClass) {
             const div = document.createElement('div');
             div.className = "flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 animate-pulse-slow mb-2";
@@ -525,35 +533,62 @@
             heroProcess.appendChild(div);
         }
 
-        async function runBranchSequence() {
-            // Reset
+        function showNode(id, labelId) {
+            document.getElementById(id).style.opacity = '1';
+            document.getElementById(id).style.transform = 'scale(1)';
+            if(labelId) document.getElementById(labelId).style.opacity = '1';
+        }
+
+        function resetBranchVisuals() {
             heroProcess.innerHTML = "";
+            
+            // Paths reset
             path1.style.transition = 'none'; path1.style.strokeDashoffset = '1000';
             path2.style.transition = 'none'; path2.style.strokeDashoffset = '1000';
-            nodes1.style.opacity = '0';
-            nodes2.style.opacity = '0';
-            heroToast.classList.add('translate-x-full');
+            
+            // Nodes reset
+            [node1a, node2a, node2b].forEach(n => { n.style.opacity = '0'; n.style.transform = 'scale(0)'; });
+            [label1a, label2a, label2b].forEach(l => l.style.opacity = '0');
+            
+            heroToast.classList.add('translate-x-full', 'opacity-0');
+        }
 
-            // 1. Snapshot Branch (Blue)
+        async function runBranchSequence() {
+            resetBranchVisuals();
+
+            // 1. Snapshot Branch (Blue) - Duration 2000ms
             setTimeout(() => {
-                addProcess('Sandbox Env', 'SNAPSHOT', 'bg-blue-500');
-                path1.style.transition = 'stroke-dashoffset 2s ease-out';
+                addProcess('Initializing Sandbox', 'FORK_STATE', 'bg-blue-500');
+                path1.style.transition = 'stroke-dashoffset 2s linear';
                 path1.style.strokeDashoffset = '0';
-                setTimeout(() => nodes1.style.opacity = '1', 1500);
+                
+                // Show Node 1A at approx 350ms (adjusted adjusted)
+                setTimeout(() => showNode('node-1a', 'label-1a'), 350);
             }, 500);
 
-            // 2. Write Branch (Purple)
+            // 2. Write Branch (Purple) - Duration 3000ms
             setTimeout(() => {
-                addProcess('Data Clean', 'FIX', 'bg-purple-500');
-                path2.style.transition = 'stroke-dashoffset 3s ease-out';
+                addProcess('Simulating Update', 'APPLY_FIX', 'bg-purple-500');
+                path2.style.transition = 'stroke-dashoffset 3s linear';
                 path2.style.strokeDashoffset = '0';
+
+                // Show Node 2A (Simulate) at approx 600ms
+                setTimeout(() => {
+                    showNode('node-2a', 'label-2a');
+                }, 600);
+
+                // Show Node 2B (Verify) at approx 1500ms
+                setTimeout(() => {
+                    addProcess('Running Impact Analysis', 'VERIFYING...', 'bg-green-500');
+                    showNode('node-2b', 'label-2b');
+                }, 1500);
+
             }, 2000);
 
-            // 3. Verify & Merge
+            // 3. Merge Toast
             setTimeout(() => {
-                nodes2.style.opacity = '1';
-                heroToast.classList.remove('translate-x-full');
-            }, 4500);
+                heroToast.classList.remove('translate-x-full', 'opacity-0');
+            }, 5000);
 
             // Loop
             setTimeout(runBranchSequence, 8000);
